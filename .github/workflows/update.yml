@@ -1,0 +1,56 @@
+name: Update data
+# Reads the station (Deye Cloud OpenAPI) and, weekly, the Premier Energy price, then
+# publishes the page to the gh-pages branch. The station step is skipped until the
+# four DEYE_* repository secrets exist.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: Re-read the full history
+        type: boolean
+        default: false
+  schedule:
+    - cron: '7,37 * * * *'   # station data, twice an hour
+    - cron: '23 7 * * 1'     # tariff check, Mondays 07:23 UTC
+permissions:
+  contents: write
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_DATA_DIR: ${{ github.workspace }}/_pages/data
+      DEYE_APP_ID: ${{ secrets.DEYE_APP_ID }}
+      DEYE_APP_SECRET: ${{ secrets.DEYE_APP_SECRET }}
+      DEYE_EMAIL: ${{ secrets.DEYE_EMAIL }}
+      DEYE_PASSWORD_SHA256: ${{ secrets.DEYE_PASSWORD_SHA256 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: _pages
+      - name: Station data
+        if: env.DEYE_APP_ID != ''
+        continue-on-error: true
+        run: python3 collector.py ${{ inputs.backfill && '--backfill' || '' }}
+      - name: Tariff check
+        if: github.event.schedule == '23 7 * * 1' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: python3 tariff_check.py
+      - name: Publish
+        run: |
+          cp site/index.html _pages/index.html
+          cd _pages
+          touch .nojekyll
+          git add -A
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git checkout -q --orphan fresh
+          git add -A
+          git -c user.name="energy-bot" -c user.email="energy-bot@users.noreply.github.com" commit -q -m "site $(date -u +%FT%TZ)"
+          git push -q -f origin fresh:gh-pages
