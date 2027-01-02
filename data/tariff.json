@@ -1,0 +1,24 @@
+{
+ "price": 4.58,
+ "currency": "MDL",
+ "unit": "kWh",
+ "name": "Premier Energy, универсальная (обычная) цена, низкое напряжение 0,4 кВ",
+ "history": [
+  {
+   "price": 4.58,
+   "from": "2026-11-27"
+  }
+ ],
+ "checked": "2026-12-30T18:23:16+02:00",
+ "last_ok": "2026-12-30T18:23:16+02:00",
+ "status": "ok",
+ "found": {
+  "regulated": 4.58,
+  "ru": 4.58
+ },
+ "errors": [],
+ "sources": [
+  "https://premierenergy.md/legislatie-si-reglementare/preturi-reglementate-in-vigoare/",
+  "https://premierenergy.md/ru/informatii-privind-preturile-diferentiate-ru/"
+ ]
+}

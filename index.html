@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Солнечная станция · Constantin Vlah</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10); --wash: rgba(11,11,11,0.05);
+  --solar: #f47230; --cons: #257de0; --battery: #00b894; --gridc: #6a4ce2;
+  --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d; --link: #1b64be;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.07);
+    --solar: #e76624; --cons: #338ced; --battery: #00a888; --gridc: #9887ef; --link: #84b9f3;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 16px 14px 40px; }
+h1 { font-size: 22px; margin: 0; font-weight: 650; }
+h2 { font-size: 16px; margin: 0 0 2px; font-weight: 650; }
+.sub { color: var(--ink2); font-size: 13px; }
+header { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--axis); flex: none; }
+.dot.ok { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--crit); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+.notice { border-left: 4px solid var(--warn); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.tile .lab { font-size: 13px; color: var(--ink2); display: flex; align-items: center; gap: 6px; }
+.tile .val { font-size: 24px; font-weight: 650; margin-top: 2px; white-space: nowrap; }
+.tile .val small { font-size: 14px; font-weight: 500; color: var(--ink2); }
+.tile .hint { font-size: 12px; color: var(--ink2); margin-top: 4px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; flex: none; display: inline-block; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 14px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.seg button, .nav button { font: inherit; color: var(--ink); background: none; border: 0; padding: 8px 14px; cursor: pointer; min-height: 40px; }
+.seg button[aria-pressed="true"] { background: var(--cons); color: #fff; font-weight: 600; }
+.nav { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.nav button:disabled { color: var(--axis); cursor: default; }
+.nav .cur { min-width: 150px; text-align: center; font-weight: 600; padding: 0 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink2); margin: 8px 0 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chart text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.14); padding: 8px 10px; font-size: 13px; min-width: 150px; z-index: 5; display: none; }
+.tip .t { color: var(--ink2); margin-bottom: 4px; }
+.tip .r { display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+.tip .r b { font-weight: 650; }
+.tip .k { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); }
+.tip .k i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+.explain { font-size: 13px; color: var(--ink2); margin: 8px 0 0; }
+details { margin-top: 10px; font-size: 13px; }
+summary { cursor: pointer; color: var(--link); padding: 6px 0; }
+.tw { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink2); font-weight: 500; }
+tfoot td { font-weight: 650; border-bottom: 0; }
+.now { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+.now > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.now .v { font-size: 20px; font-weight: 650; white-space: nowrap; }
+.now .l { font-size: 13px; color: var(--ink2); display: flex; gap: 6px; align-items: center; }
+.now .d { font-size: 12px; color: var(--ink2); }
+a { color: var(--link); }
+dl { margin: 8px 0 0; display: grid; grid-template-columns: minmax(120px, 190px) 1fr; gap: 6px 14px; font-size: 13px; }
+dt { font-weight: 600; } dd { margin: 0; color: var(--ink2); }
+@media (max-width: 560px) { dl { grid-template-columns: 1fr; } dd { margin-bottom: 6px; } .tile .val { font-size: 21px; } }
+.bill { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.bill > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.bill .l { font-size: 13px; color: var(--ink2); }
+.bill .v { font-size: 28px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bill .v small { font-size: 15px; font-weight: 500; color: var(--ink2); }
+.bill .d { font-size: 12px; color: var(--ink2); margin-top: 2px; }
+@media (max-width: 480px) { .bill { grid-template-columns: 1fr; } }
+.empty { color: var(--ink2); padding: 28px 0; text-align: center; font-size: 14px; }
+button:focus-visible, summary:focus-visible, .hit:focus-visible { outline: 2px solid var(--cons); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Солнечная станция · <span id="stName">Constantin Vlah</span></h1>
+      <div class="sub" id="stSub">Панели, батарея и потребление дома</div>
+    </div>
+    <div class="status" id="status"><span class="dot"></span><span>Загрузка данных…</span></div>
+  </header>
+
+  <div class="card notice" id="preview" hidden>
+    <b>Предварительные данные.</b> Цифры считаны с графиков Deye Cloud 30.12.2026 и точны примерно до ±1 кВт·ч в день
+    (по месяцам до ноября ±20 кВт·ч). После подключения API они заменятся точными и будут обновляться сами.
+  </div>
+
+  <section class="card" aria-labelledby="nowH">
+    <h2 id="nowH">Сейчас</h2>
+    <div class="sub" id="nowSub">Мгновенная мощность на момент последнего обновления</div>
+    <div class="now" id="now"></div>
+    <p class="explain">Вт (ватт) показывает, сколько энергии идёт прямо сейчас. 1000 Вт в течение часа дают 1 кВт·ч, как на счётчике.</p>
+  </section>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Период">
+      <button type="button" data-mode="day">День</button>
+      <button type="button" data-mode="month">Месяц</button>
+      <button type="button" data-mode="year">Год</button>
+    </div>
+    <div class="nav">
+      <button type="button" id="prev" aria-label="Предыдущий период">‹</button>
+      <span class="cur" id="cur"></span>
+      <button type="button" id="next" aria-label="Следующий период">›</button>
+    </div>
+    <div class="nav"><button type="button" id="today">Сегодня</button></div>
+  </div>
+
+  <section class="card" id="bill" aria-labelledby="billH" hidden></section>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section class="card" aria-labelledby="c1H">
+    <h2 id="c1H">Производство и потребление</h2>
+    <div class="sub" id="c1Sub"></div>
+    <div class="legend" id="c1Leg"></div>
+    <div class="chart" id="c1"></div>
+    <p class="explain" id="c1Exp"></p>
+    <details id="c1T"><summary>Показать таблицей</summary><div class="tw" id="c1Table"></div></details>
+  </section>
+
+  <section class="card" aria-labelledby="c2H" id="c2Card">
+    <h2 id="c2H">Откуда дом брал энергию</h2>
+    <div class="sub" id="c2Sub"></div>
+    <div class="legend" id="c2Leg"></div>
+    <div class="chart" id="c2"></div>
+    <p class="explain">Каждый столбец равен потреблению дома. Оранжевая часть пришла прямо с панелей, зелёная из батареи
+      (в основном это тоже солнечная энергия, запасённая днём), фиолетовая куплена в сети. Чем меньше фиолетового, тем меньше счёт.</p>
+  </section>
+
+  <section class="card" aria-labelledby="srcH">
+    <h2 id="srcH">Итог за период</h2>
+    <div class="sub" id="srcSub"></div>
+    <div class="tw" id="src"></div>
+  </section>
+
+  <section class="card" aria-labelledby="tarH">
+    <h2 id="tarH">Тариф Premier Energy</h2>
+    <div id="tar" class="sub">Загрузка…</div>
+  </section>
+
+  <section class="card" aria-labelledby="helpH">
+    <h2 id="helpH">Как читать эту страницу</h2>
+    <dl>
+      <dt>Солнце произвело</dt><dd>Сколько энергии выработали панели. Часть сразу тратит дом, часть заряжает батарею, остаток уходит в сеть.</dd>
+      <dt>Потребление дома</dt><dd>Вся энергия, которую израсходовал дом: от панелей, от батареи и из сети вместе.</dd>
+      <dt>Куплено из сети</dt><dd>Энергия, которую пришлось взять у Premier Energy. Именно за неё приходит счёт.</dd>
+      <dt>Отдано в сеть</dt><dd>Излишки солнечной энергии, ушедшие в сеть. Оплата за них зависит от договора и здесь не считается.</dd>
+      <dt>Стоимость покупки</dt><dd>Куплено из сети, умноженное на тариф. Это оценка: в счёте могут быть перерасчёты и другие строки.</dd>
+      <dt>Экономия</dt><dd>Сколько стоила бы по тарифу энергия, которую дом получил от панелей и батареи, а не из сети.</dd>
+      <dt>Своя энергия</dt><dd>Какая доля потребления покрыта панелями и батареей. 100 % означает, что из сети не взято ничего.</dd>
+      <dt>кВт·ч и кВт</dt><dd>кВт·ч это количество энергии (как на счётчике). кВт это мощность в данный момент.</dd>
+    </dl>
+  </section>
+  <div class="sub" id="foot"></div>
+</main>
+
+<script>
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const MONTHS = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const MONTHS_GEN = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const MON = ["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
+const WD = ["вс","пн","вт","ср","чт","пт","сб"];
+const KEYS = ["gen","cons","buy","sell","chg","dis"];
+const S = { // series: label + colour variable
+  gen: ["Солнце произвело", "--solar"], cons: ["Потребление дома", "--cons"],
+  direct: ["Прямо с панелей", "--solar"], dis: ["Из батареи", "--battery"], buy: ["Из сети", "--gridc"],
+};
+const $ = id => document.getElementById(id);
+const el = (tag, attrs, text) => { const e = document.createElement(tag); if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const sv = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const nf = (v, d) => v == null || isNaN(v) ? "–" : new Intl.NumberFormat("ru-RU", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+const kwh = v => v == null ? "–" : nf(v, Math.abs(v) >= 100 ? 0 : 1);
+const pad = n => String(n).padStart(2, "0");
+const iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d || 1); };
+
+let DATA = null, TARIFF = null, POWER = {};
+const state = { mode: "month", date: new Date() };
+
+/* ---------- tariff ---------- */
+function priceOn(dateStr) {
+  const h = (TARIFF && TARIFF.history || []).slice().sort((a, b) => a.from < b.from ? -1 : 1);
+  if (!h.length) return null;
+  let p = h[0].price;
+  for (const x of h) if (x.from <= dateStr) p = x.price;
+  return p;
+}
+
+/* ---------- period data ---------- */
+function sum(rows) {
+  const t = {}; for (const k of KEYS) t[k] = null;
+  for (const r of rows) for (const k of KEYS) if (r && r[k] != null) t[k] = (t[k] || 0) + r[k];
+  return t;
+}
+function period() {
+  const d = state.date, y = d.getFullYear(), m = d.getMonth();
+  if (state.mode === "day") {
+    const key = iso(d), r = DATA.days[key] || null;
+    return { title: d.getDate() + " " + MONTHS_GEN[m] + " " + y + ", " + WD[d.getDay()], bars: [], total: r ? sum([r]) : null,
+      cost: r && r.buy != null ? r.buy * priceOn(key) : null, price: priceOn(key), key };
+  }
+  if (state.mode === "month") {
+    const ym = y + "-" + pad(m + 1), n = new Date(y, m + 1, 0).getDate(), bars = [];
+    let cost = 0, have = 0;
+    for (let i = 1; i <= n; i++) {
+      const key = ym + "-" + pad(i), r = DATA.days[key] || null;
+      if (r) { have++; if (r.buy != null) cost += r.buy * priceOn(key); }
+      bars.push({ key, label: String(i), long: i + " " + MONTHS_GEN[m] + ", " + WD[new Date(y, m, i).getDay()], r });
+    }
+    const mon = DATA.months[ym] || null;
+    const total = mon ? sum([mon]) : (have ? sum(bars.map(b => b.r)) : null);
+    if (!have && mon && mon.buy != null) cost = mon.buy * priceOn(ym + "-15");
+    return { title: MONTHS[m] + " " + y, bars, total, cost: total ? cost : null, price: priceOn(ym + "-28"), key: ym };
+  }
+  const bars = [], rows = []; let cost = 0;
+  for (let i = 0; i < 12; i++) {
+    const ym = y + "-" + pad(i + 1);
+    let r = DATA.months[ym] || null;
+    const dk = Object.keys(DATA.days).filter(k => k.startsWith(ym));
+    if (!r && dk.length) r = sum(dk.map(k => DATA.days[k]));
+    if (r) {
+      rows.push(r);
+      const n = new Date(y, i + 1, 0).getDate();
+      if (dk.length >= n - 1 || (dk.length && ym === iso(new Date()).slice(0, 7))) for (const k of dk) cost += (DATA.days[k].buy || 0) * priceOn(k);
+      else cost += (r.buy || 0) * priceOn(ym + "-15");
+    }
+    bars.push({ key: ym, label: MON[i], long: MONTHS[i] + " " + y, r });
+  }
+  return { title: String(y), bars, total: rows.length ? sum(rows) : null, cost: rows.length ? cost : null, price: priceOn(y + "-12-31"), key: String(y) };
+}
+const direct = r => r && r.cons != null ? Math.max(0, r.cons - (r.dis || 0) - (r.buy || 0)) : null;
+
+/* ---------- charts ---------- */
+function niceStep(v) { // clean tick step: 1, 2 or 5 times a power of ten
+  if (!(v > 0)) return 0.25;
+  const raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
+function scale(v) { const step = niceStep(v); return { step, max: Math.max(step, Math.ceil((v > 0 ? v : 0) / step - 1e-9) * step) }; }
+function frame(host, h) {
+  host.textContent = "";
+  const W = Math.max(300, host.clientWidth), H = h, m = { l: 40, r: 8, t: 24, b: 24 };
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  host.appendChild(svg);
+  const tip = el("div", { class: "tip", role: "status" }); host.appendChild(tip);
+  return { svg, tip, W, H, m, pw: W - m.l - m.r, ph: H - m.t - m.b };
+}
+function yAxis(f, sc, unit) {
+  const step = sc.step, steps = Math.round(sc.max / step);
+  for (let i = 0; i <= steps; i++) {
+    const v = step * i, y = f.m.t + f.ph - f.ph * i / steps;
+    f.svg.appendChild(sv("line", { x1: f.m.l, x2: f.W - f.m.r, y1: y, y2: y, stroke: css(i ? "--grid" : "--axis"), "stroke-width": 1 }));
+    const t = sv("text", { x: f.m.l - 6, y: y + 4, "text-anchor": "end" }); t.textContent = nf(v, step < 1 ? (step < 0.1 ? 2 : 1) : 0); f.svg.appendChild(t);
+  }
+  const u = sv("text", { x: 2, y: 11, "text-anchor": "start" }); u.textContent = unit; f.svg.appendChild(u);
+}
+function colPath(x, y, w, h, r) { // column with rounded data-end, square at the baseline
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function showTip(f, cx, title, rows) {
+  f.tip.textContent = "";
+  f.tip.appendChild(el("div", { class: "t" }, title));
+  for (const [key, val] of rows) {
+    const r = el("div", { class: "r" }), k = el("span", { class: "k" }), i = el("i");
+    i.style.background = css(S[key][1]); k.appendChild(i); k.appendChild(document.createTextNode(S[key][0]));
+    r.appendChild(k); r.appendChild(el("b", null, val)); f.tip.appendChild(r);
+  }
+  f.tip.style.display = "block";
+  const scale = f.svg.clientWidth / f.W, px = cx * scale, tw = f.tip.offsetWidth;
+  f.tip.style.left = Math.max(0, Math.min(f.svg.clientWidth - tw, px + (px > f.svg.clientWidth / 2 ? -tw - 12 : 12))) + "px";
+  f.tip.style.top = "6px";
+}
+function bands(f, bars, draw, tipRows, onPick) {
+  const n = bars.length, band = f.pw / n, every = band >= 20 ? 1 : band >= 11 ? 2 : 5;
+  bars.forEach((b, i) => {
+    const x0 = f.m.l + band * i;
+    const hl = sv("rect", { x: x0, y: f.m.t, width: band, height: f.ph, fill: css("--wash"), opacity: 0 });
+    f.svg.appendChild(hl);
+    if (b.r) draw(b, x0, band);
+    if (i % every === 0 || n <= 12) { const t = sv("text", { x: x0 + band / 2, y: f.H - 7, "text-anchor": "middle" }); t.textContent = b.label; f.svg.appendChild(t); }
+    const hit = sv("rect", { x: x0, y: f.m.t, width: band, height: f.ph + f.m.b, fill: "transparent", class: "hit", tabindex: 0, role: "button" });
+    hit.setAttribute("aria-label", b.long + (b.r ? ": " + tipRows(b).map(r => S[r[0]][0] + " " + r[1]).join(", ") : ": нет данных"));
+    const on = () => { hl.setAttribute("opacity", 1); showTip(f, x0 + band / 2, b.long, b.r ? tipRows(b) : []); };
+    const off = () => { hl.setAttribute("opacity", 0); f.tip.style.display = "none"; };
+    hit.addEventListener("pointerenter", on); hit.addEventListener("pointermove", on); hit.addEventListener("pointerleave", off);
+    hit.addEventListener("focus", on); hit.addEventListener("blur", off);
+    if (b.r && onPick) { hit.style.cursor = "pointer"; hit.addEventListener("click", () => onPick(b)); hit.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(b); } }); }
+    f.svg.appendChild(hit);
+  });
+}
+function grouped(host, bars, onPick) {
+  const f = frame(host, 250), sc = scale(Math.max(0, ...bars.map(b => b.r ? Math.max(b.r.gen || 0, b.r.cons || 0) : 0))), max = sc.max;
+  yAxis(f, sc, "кВт·ч");
+  bands(f, bars, (b, x0, band) => {
+    const gap = band < 14 ? 1 : 2, w = Math.max(2, Math.min(24, (band - 2 * gap - gap) / 2)), gx = x0 + (band - (2 * w + gap)) / 2;
+    ["gen", "cons"].forEach((k, j) => {
+      const v = b.r[k] || 0, h = f.ph * v / max;
+      if (h > 0.5) f.svg.appendChild(sv("path", { d: colPath(gx + j * (w + gap), f.m.t + f.ph - h, w, h, 4), fill: css(S[k][1]) }));
+    });
+  }, b => [["gen", kwh(b.r.gen) + " кВт·ч"], ["cons", kwh(b.r.cons) + " кВт·ч"]], onPick);
+}
+function stacked(host, bars, onPick) {
+  const f = frame(host, 220), sc = scale(Math.max(0, ...bars.map(b => b.r ? (b.r.cons || 0) : 0))), max = sc.max;
+  yAxis(f, sc, "кВт·ч");
+  bands(f, bars, (b, x0, band) => {
+    const w = Math.max(3, Math.min(24, band - 6)), x = x0 + (band - w) / 2;
+    const parts = [["direct", direct(b.r)], ["dis", b.r.dis || 0], ["buy", b.r.buy || 0]].filter(p => p[1] > 0);
+    let y = f.m.t + f.ph;
+    parts.forEach((p, i) => {
+      const h = f.ph * p[1] / max, top = i === parts.length - 1, hh = Math.max(0.5, h - (top ? 0 : 2));
+      y -= h;
+      f.svg.appendChild(top ? sv("path", { d: colPath(x, y, w, hh, 4), fill: css(S[p[0]][1]) })
+                            : sv("rect", { x, y: y + 2, width: w, height: hh, fill: css(S[p[0]][1]) }));
+    });
+  }, b => [["direct", kwh(direct(b.r)) + " кВт·ч"], ["dis", kwh(b.r.dis) + " кВт·ч"], ["buy", kwh(b.r.buy) + " кВт·ч"]], onPick);
+}
+function lines(host, c) {
+  const f = frame(host, 250), kw = a => a.map(v => v == null ? null : v / 1000);
+  const gen = kw(c.gen), cons = kw(c.cons), sc = scale(Math.max(0.5, ...gen.filter(v => v != null), ...cons.filter(v => v != null))), max = sc.max;
+  yAxis(f, sc, "кВт");
+  const X = t => f.m.l + f.pw * t / 1440, Y = v => f.m.t + f.ph - f.ph * v / max;
+  for (let h = 0; h <= 24; h += 6) { const t = sv("text", { x: X(h * 60), y: f.H - 7, "text-anchor": h === 0 ? "start" : h === 24 ? "end" : "middle" }); t.textContent = pad(h % 24) + ":00"; f.svg.appendChild(t); }
+  [["gen", gen], ["cons", cons]].forEach(([k, a]) => {
+    let d = "", pen = false, first = null, last = null;
+    a.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + X(c.t[i]).toFixed(1) + "," + Y(v).toFixed(1); pen = true; if (first == null) first = i; last = i; });
+    if (k === "gen" && first != null) f.svg.appendChild(sv("path", { d: d + `L${X(c.t[last])},${Y(0)}L${X(c.t[first])},${Y(0)}Z`, fill: css(S[k][1]), opacity: 0.10 }));
+    f.svg.appendChild(sv("path", { d, fill: "none", stroke: css(S[k][1]), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  });
+  const cross = sv("line", { y1: f.m.t, y2: f.m.t + f.ph, stroke: css("--axis"), "stroke-width": 1, opacity: 0 }); f.svg.appendChild(cross);
+  const hit = sv("rect", { x: f.m.l, y: f.m.t, width: f.pw, height: f.ph, fill: "transparent" }); f.svg.appendChild(hit);
+  const move = e => {
+    const b = f.svg.getBoundingClientRect(), t = ((e.clientX - b.left) * f.W / b.width - f.m.l) / f.pw * 1440;
+    let bi = 0; c.t.forEach((v, i) => { if (Math.abs(v - t) < Math.abs(c.t[bi] - t)) bi = i; });
+    cross.setAttribute("x1", X(c.t[bi])); cross.setAttribute("x2", X(c.t[bi])); cross.setAttribute("opacity", 1);
+    showTip(f, X(c.t[bi]), pad(Math.floor(c.t[bi] / 60)) + ":" + pad(c.t[bi] % 60), [["gen", nf(gen[bi], 2) + " кВт"], ["cons", nf(cons[bi], 2) + " кВт"]]);
+  };
+  hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move);
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("opacity", 0); f.tip.style.display = "none"; });
+}
+function legend(host, keys) {
+  host.textContent = "";
+  for (const k of keys) { const s = el("span"), i = el("i", { class: "sw" }); i.style.background = css(S[k][1]); s.appendChild(i); s.appendChild(document.createTextNode(S[k][0])); host.appendChild(s); }
+}
+
+/* ---------- blocks ---------- */
+function tile(label, value, unit, hint, colour) {
+  const t = el("div", { class: "tile" }), l = el("div", { class: "lab" });
+  if (colour) { const i = el("i", { class: "sw" }); i.style.background = css(colour); l.appendChild(i); }
+  l.appendChild(document.createTextNode(label)); t.appendChild(l);
+  const v = el("div", { class: "val" }, value + " "); v.appendChild(el("small", null, unit)); t.appendChild(v);
+  if (hint) t.appendChild(el("div", { class: "hint" }, hint));
+  return t;
+}
+function plural(n, one, few, many) {
+  n = Math.abs(Math.round(n)) % 100; const k = n % 10;
+  return n > 10 && n < 20 ? many : k === 1 ? one : k >= 2 && k <= 4 ? few : many;
+}
+const lei = v => plural(v, "лей", "лея", "леев");
+function renderBill(P, T) {
+  const host = $("bill"); host.textContent = ""; host.hidden = true;
+  if (state.mode !== "month" || !T || T.buy == null || P.cost == null) return;
+  const now = new Date(), todayKey = iso(now), cur = P.key === todayKey.slice(0, 7);
+  const [y, m] = P.key.split("-").map(Number), n = new Date(y, m, 0).getDate(), mg = MONTHS_GEN[m - 1];
+  const withData = P.bars.filter(b => b.r && b.r.buy != null && b.key <= todayKey);
+  const costOf = b => b.r.buy * priceOn(b.key), add = (a, f) => a.reduce((t, b) => t + f(b), 0);
+  const block = (label, value, unit, detail) => {
+    const d = el("div"); d.appendChild(el("div", { class: "l" }, label));
+    const v = el("div", { class: "v" }, value + " "); v.appendChild(el("small", null, unit)); d.appendChild(v);
+    d.appendChild(el("div", { class: "d" }, detail)); return d;
+  };
+  const price = P.price != null ? nf(P.price, 2) + " лея за кВт·ч" : "тариф";
+  const noSolar = T.cons != null && P.price != null ? T.cons * P.price : null;
+  const last = withData.length ? parse(withData[withData.length - 1].key).getDate() : null;
+  host.hidden = false;
+  host.appendChild(el("h2", { id: "billH" }, "Счёт за электроэнергию"));
+  host.appendChild(el("div", { class: "sub" }, cur && last ? "С 1 по " + last + " " + mg + " " + y + " года" : MONTHS[m - 1] + " " + y + ", весь месяц"));
+  const g = el("div", { class: "bill" }); host.appendChild(g);
+  g.appendChild(block(cur ? "К оплате на сегодня" : "К оплате за месяц", nf(P.cost, 0), lei(P.cost),
+    kwh(T.buy) + " кВт·ч из сети × " + price));
+  let note = "В счёт входит только энергия, купленная из сети, по стандартному тарифу Premier Energy.";
+  if (cur) {
+    const done = withData.filter(b => b.key < todayKey), t = withData.find(b => b.key === todayKey);
+    if (done.length >= 3) {
+      const avgC = add(done, costOf) / done.length, avgK = add(done, b => b.r.buy) / done.length;
+      const rest = n - done.length - 1; // days without data yet, today excluded
+      const estC = add(done, costOf) + Math.max(t ? costOf(t) : 0, avgC) + avgC * rest;
+      const estK = add(done, b => b.r.buy) + Math.max(t ? t.r.buy : 0, avgK) + avgK * rest;
+      g.appendChild(block("Прогноз за весь " + MONTHS[m - 1].toLowerCase(), "≈ " + nf(estC, 0), lei(estC),
+        "≈ " + kwh(estK) + " кВт·ч из сети. Оставшиеся дни посчитаны по среднему: " + nf(avgK, 1) + " кВт·ч в день"));
+    } else g.appendChild(block("Прогноз за весь " + MONTHS[m - 1].toLowerCase(), "–", "", "Появится через несколько дней, когда наберётся статистика"));
+    if (noSolar != null) note += " Без солнечной станции этот же расход стоил бы ≈ " + nf(noSolar, 0) + " " + lei(noSolar) + ".";
+  } else if (noSolar != null) {
+    g.appendChild(block("Без солнечной станции было бы", "≈ " + nf(noSolar, 0), lei(noSolar), kwh(T.cons) + " кВт·ч потребления × " + price));
+  }
+  if (T.sell) note += " Отданные в сеть " + kwh(T.sell) + " кВт·ч здесь не вычитаются.";
+  host.appendChild(el("p", { class: "explain" }, note));
+}
+function table(head, rows, foot) {
+  const t = el("table"), th = el("thead"), tr = el("tr");
+  head.forEach(h => tr.appendChild(el("th", null, h))); th.appendChild(tr); t.appendChild(th);
+  const tb = el("tbody"); rows.forEach(r => { const x = el("tr"); r.forEach(c => x.appendChild(el("td", null, c))); tb.appendChild(x); }); t.appendChild(tb);
+  if (foot) { const tf = el("tfoot"), x = el("tr"); foot.forEach(c => x.appendChild(el("td", null, c))); tf.appendChild(x); t.appendChild(tf); }
+  return t;
+}
+function renderNow() {
+  const L = DATA.latest || {}, host = $("now"); host.textContent = "";
+  const w = v => v == null ? "–" : Math.abs(v) >= 1000 ? nf(v / 1000, 2) + " кВт" : nf(v, 0) + " Вт";
+  const add = (label, val, desc, colour) => { const d = el("div"), l = el("div", { class: "l" }); const i = el("i", { class: "sw" }); i.style.background = css(colour); l.appendChild(i); l.appendChild(document.createTextNode(label)); d.appendChild(l); d.appendChild(el("div", { class: "v" }, val)); d.appendChild(el("div", { class: "d" }, desc)); host.appendChild(d); };
+  add("Панели", w(L.solar_w), L.solar_w > 20 ? "вырабатывают энергию" : "сейчас не вырабатывают (темно)", "--solar");
+  add("Дом", w(L.load_w), "потребляет сейчас", "--cons");
+  const buy = L.buy_w || 0, sell = L.sell_w || 0;
+  add("Сеть", w(sell > buy ? sell : buy), sell > buy && sell > 20 ? "излишки уходят в сеть" : buy > 20 ? "дом берёт из сети" : "почти не используется", "--gridc");
+  const ch = L.charge_w || 0, di = L.discharge_w || 0;
+  add("Батарея", L.soc == null ? "–" : nf(L.soc, 0) + " %", ch > di && ch > 20 ? "заряжается, " + w(ch) : di > 20 ? "питает дом, " + w(di) : "в ожидании", "--battery");
+}
+function renderTariff() {
+  const host = $("tar"); host.textContent = "";
+  if (!TARIFF) { host.textContent = "Тариф не загружен, стоимость не считается."; return; }
+  const p = el("p", { style: "margin:6px 0;color:var(--ink);font-size:15px" });
+  p.appendChild(el("b", null, nf(TARIFF.price, 2) + " лея за кВт·ч")); p.appendChild(document.createTextNode(" · обычная (универсальная) цена для дома, одна на весь день"));
+  host.appendChild(p);
+  const h = TARIFF.history || [], since = h.length ? parse(h[h.length - 1].from) : null;
+  const ok = ["ok", "changed", "ok_one_source"].includes(TARIFF.status), chk = TARIFF.checked ? new Date(TARIFF.checked) : null;
+  const st = el("div", { class: "status" }), dot = el("span", { class: "dot " + (ok ? "ok" : "warn") }); st.appendChild(dot);
+  st.appendChild(el("span", null, (ok ? "Проверено на сайте Premier Energy " : "Последняя проверка не удалась ") + (chk ? chk.toLocaleDateString("ru-RU") : "") + (ok ? "" : ". Используется прежняя цена.")));
+  host.appendChild(st);
+  const note = el("p", { class: "explain" });
+  note.textContent = "Цена проверяется автоматически раз в неделю и меняется здесь сама, когда её меняет Premier Energy." +
+    (since ? " Действует с " + since.toLocaleDateString("ru-RU") + "; периоды до этой даты посчитаны по этой же цене." : "") +
+    " Если в договоре дневной и ночной тариф, реальный счёт будет другим. ";
+  (TARIFF.sources || []).slice(0, 1).forEach(u => { const a = el("a", { href: u, rel: "noopener", target: "_blank" }, "Источник: premierenergy.md"); note.appendChild(a); });
+  host.appendChild(note);
+}
+function render() {
+  if (!DATA) return;
+  const P = period(), T = P.total, today = new Date();
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
+  $("cur").textContent = P.title;
+  const nxt = new Date(state.date); shift(nxt, 1);
+  $("next").disabled = (state.mode === "year" ? nxt.getFullYear() > today.getFullYear() : state.mode === "month" ? nxt.getFullYear() * 12 + nxt.getMonth() > today.getFullYear() * 12 + today.getMonth() : iso(nxt) > iso(today));
+
+  renderBill(P, T);
+  const tiles = $("tiles"); tiles.textContent = "";
+  if (T) {
+    const self = T.cons ? Math.max(0, Math.min(100, (T.cons - (T.buy || 0)) / T.cons * 100)) : null;
+    const save = T.cons != null && P.price != null ? Math.max(0, T.cons - (T.buy || 0)) * P.price : null;
+    tiles.appendChild(tile("Солнце произвело", kwh(T.gen), "кВт·ч", "выработка панелей", "--solar"));
+    tiles.appendChild(tile("Потребление дома", kwh(T.cons), "кВт·ч", "всего израсходовано", "--cons"));
+    tiles.appendChild(tile("Куплено из сети", kwh(T.buy), "кВт·ч", P.cost != null ? "≈ " + nf(P.cost, 0) + " леев по тарифу" : "", "--gridc"));
+    tiles.appendChild(tile("Отдано в сеть", kwh(T.sell), "кВт·ч", "излишки солнца"));
+    tiles.appendChild(tile("Своя энергия", self == null ? "–" : nf(self, 0), "%", "покрыто панелями и батареей"));
+    tiles.appendChild(tile("Экономия", save == null ? "–" : nf(save, 0), "леев", "столько стоила бы эта энергия из сети"));
+  } else tiles.appendChild(el("div", { class: "tile" }, "За этот период данных нет."));
+
+  const pick = b => { state.date = parse(b.key); state.mode = state.mode === "year" ? "month" : "day"; render(); };
+  const c1 = $("c1"), c2 = $("c2"), tbl = $("c1Table"); tbl.textContent = "";
+  if (state.mode === "day") {
+    $("c1Sub").textContent = "Мощность панелей и дома в течение дня, кВт";
+    $("c1Exp").textContent = "Оранжевая линия показывает, сколько дают панели, синяя сколько берёт дом. Когда оранжевая выше синей, излишки идут в батарею и в сеть.";
+    $("c2Card").hidden = true; $("c1T").hidden = true;
+    legend($("c1Leg"), ["gen", "cons"]);
+    const c = POWER[P.key];
+    if (c && c.t && c.t.length) lines(c1, c);
+    else if (c === undefined && (DATA.power_days || []).includes(P.key)) { c1.textContent = ""; c1.appendChild(el("div", { class: "empty" }, "Загрузка графика…")); loadPower(P.key); }
+    else { c1.textContent = ""; c1.appendChild(el("div", { class: "empty" }, T ? "Подробного графика мощности за этот день нет. Итоги дня показаны выше." : "За этот день данных нет.")); }
+  } else {
+    const byDay = state.mode === "month";
+    $("c1Sub").textContent = byDay ? "По дням, кВт·ч. Нажмите на день, чтобы открыть его." : "По месяцам, кВт·ч. Нажмите на месяц, чтобы открыть его.";
+    $("c1Exp").textContent = "Оранжевый столбец показывает, сколько выработали панели, синий сколько всего израсходовал дом. Если оранжевый выше, солнца хватило с запасом.";
+    $("c2Sub").textContent = byDay ? "По дням, кВт·ч" : "По месяцам, кВт·ч";
+    $("c2Card").hidden = false; $("c1T").hidden = false;
+    legend($("c1Leg"), ["gen", "cons"]); legend($("c2Leg"), ["direct", "dis", "buy"]);
+    if (P.bars.some(b => b.r)) { grouped(c1, P.bars, pick); stacked(c2, P.bars, pick); }
+    else { for (const h of [c1, c2]) { h.textContent = ""; h.appendChild(el("div", { class: "empty" }, "За этот период данных нет.")); } }
+    const rows = P.bars.filter(b => b.r).map(b => [b.long, kwh(b.r.gen), kwh(b.r.cons), kwh(b.r.buy), kwh(b.r.sell)]);
+    if (rows.length) tbl.appendChild(table([byDay ? "День" : "Месяц", "Солнце, кВт·ч", "Потребление, кВт·ч", "Куплено, кВт·ч", "Отдано, кВт·ч"], rows,
+      T ? ["Итого", kwh(T.gen), kwh(T.cons), kwh(T.buy), kwh(T.sell)] : null));
+  }
+
+  const src = $("src"); src.textContent = ""; $("srcSub").textContent = P.title;
+  if (T) {
+    const dct = direct(T), share = v => T.cons ? nf(v / T.cons * 100, 0) + " %" : "–";
+    src.appendChild(table(["Откуда энергия для дома", "кВт·ч", "Доля", "Стоимость"], [
+      ["Прямо с панелей", kwh(dct), share(dct), "0 леев"],
+      ["Из батареи", kwh(T.dis), share(T.dis || 0), "0 леев"],
+      ["Из сети (покупка)", kwh(T.buy), share(T.buy || 0), P.cost != null ? "≈ " + nf(P.cost, 0) + " леев" : "–"],
+    ], ["Потребление дома", kwh(T.cons), "100 %", P.cost != null ? "≈ " + nf(P.cost, 0) + " леев" : "–"]));
+    src.appendChild(el("p", { class: "explain" }, "Панели за период выработали " + kwh(T.gen) + " кВт·ч. На заряд батареи ушло " + kwh(T.chg) + " кВт·ч, в сеть отдано " + kwh(T.sell) + " кВт·ч."));
+  } else src.appendChild(el("div", { class: "empty" }, "За этот период данных нет."));
+}
+function shift(d, n) {
+  if (state.mode === "day") d.setDate(d.getDate() + n);
+  else if (state.mode === "month") { d.setDate(1); d.setMonth(d.getMonth() + n); }
+  else { d.setDate(1); d.setFullYear(d.getFullYear() + n); }
+}
+function loadPower(key) {
+  fetch("data/power/" + key + ".json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null)
+    .then(c => { POWER[key] = c; if (state.mode === "day" && iso(state.date) === key) render(); });
+}
+function renderStatus() {
+  const s = $("status"); s.textContent = "";
+  const upd = DATA.updated ? new Date(DATA.updated) : null, ageH = upd ? (Date.now() - upd) / 36e5 : 1e9;
+  const cls = DATA.source === "preview" ? "warn" : ageH < 3 ? "ok" : ageH < 24 ? "warn" : "bad";
+  const txt = (cls === "ok" ? "Данные свежие" : DATA.source === "preview" ? "Предварительные данные" : cls === "warn" ? "Данные обновлялись давно" : "Нет свежих данных") +
+    (upd ? " · обновлено " + upd.toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "");
+  s.appendChild(el("span", { class: "dot " + cls })); s.appendChild(el("span", null, txt));
+  $("preview").hidden = DATA.source !== "preview";
+  if (DATA.station) { $("stName").textContent = DATA.station.name || "Constantin Vlah"; if (DATA.station.capacity_kwp) $("stSub").textContent = "Панели " + nf(DATA.station.capacity_kwp, 0) + " кВт, батарея и потребление дома"; }
+  $("foot").textContent = "Данные станции: Deye Cloud. Страница только показывает данные и ничем не управляет.";
+}
+
+/* ---------- start ---------- */
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { state.mode = b.dataset.mode; render(); }));
+$("prev").addEventListener("click", () => { shift(state.date, -1); render(); });
+$("next").addEventListener("click", () => { shift(state.date, 1); render(); });
+$("today").addEventListener("click", () => { state.date = new Date(); render(); });
+let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(render, 120); }).observe($("c1"));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { renderNow(); render(); });
+const j = u => fetch(u + "?t=" + Date.now(), { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
+Promise.all([j("data/data.json"), j("data/tariff.json").catch(() => null)]).then(([d, t]) => {
+  DATA = d; DATA.days = DATA.days || {}; DATA.months = DATA.months || {}; TARIFF = t;
+  renderStatus(); renderNow(); renderTariff(); render();
+}).catch(() => {
+  const s = $("status"); s.textContent = ""; s.appendChild(el("span", { class: "dot bad" })); s.appendChild(el("span", null, "Не удалось загрузить данные. Обновите страницу позже."));
+});
+</script>
+</body>
+</html>
